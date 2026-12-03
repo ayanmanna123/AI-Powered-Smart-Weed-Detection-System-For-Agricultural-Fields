@@ -65,6 +65,7 @@ export function VirtualEnvironmentPage({
   onDriveStep, // (direction: "FORWARD" | "BACKWARD" | "STOP") => void
   onN20Step, // (dir: "FORWARD" | "BACKWARD" | "STOP", speed?: number) => void
   onEmergencyStop,
+  onAnalyticsUpdate, // optional live telemetry sync for AI Vision & Field Stats tab
 }) {
   // Field configuration
   const [trackLengthCm, setTrackLengthCm] = useState(120);
@@ -174,6 +175,45 @@ export function VirtualEnvironmentPage({
   useEffect(() => {
     plantsRef.current = plants;
   }, [plants]);
+
+  // Sync live Virtual Field telemetry to parent for the AI Vision & Field Stats tab
+  useEffect(() => {
+    onAnalyticsUpdate?.({
+      plants,
+      stats,
+      trackLengthCm,
+      botCm,
+      nozzleCm,
+      nozzleX,
+      phase,
+      activeZone,
+      rawFrameUrl,
+      cameraFrameUrl,
+      visionSource,
+      lastDetections,
+      lastLatencyMs,
+      yoloHealth,
+      isRunning,
+      updatedAt: Date.now(),
+    });
+  }, [
+    onAnalyticsUpdate,
+    plants,
+    stats,
+    trackLengthCm,
+    botCm,
+    nozzleCm,
+    nozzleX,
+    phase,
+    activeZone,
+    rawFrameUrl,
+    cameraFrameUrl,
+    visionSource,
+    lastDetections,
+    lastLatencyMs,
+    yoloHealth,
+    isRunning,
+  ]);
 
   const appendLog = useCallback((text, level = "info") => {
     setCycleLog((prev) => [

@@ -1,4 +1,4 @@
-import { Cpu, HardDrive, Clock, Wifi, Server, CheckCircle2 } from "lucide-react";
+import { Cpu, HardDrive, Clock, Wifi, Server } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
@@ -19,9 +19,9 @@ export function RobotStatusCard({ telemetry, isWsConnected, latency }) {
     <Card className="border-zinc-800 bg-zinc-950/80">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-bold text-zinc-100">
+          <CardTitle className="text-sm font-bold text-zinc-100 flex items-center gap-2">
             <Server className="size-4 text-emerald-400" />
-            ROBOT HARDWARE TELEMETRY
+            <span>ROBOT HARDWARE TELEMETRY</span>
           </CardTitle>
           <Badge variant={isWsConnected ? "success" : "outline"} className="text-[10px]">
             {isWsConnected ? "WEBSOCKET STREAM" : "HTTP FALLBACK"}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Gamepad2,
   Activity,
@@ -24,7 +24,6 @@ import { CommandConsole } from "@/components/terminal/CommandConsole";
 import { ConnectionSettingsModal } from "@/components/settings/ConnectionSettingsModal";
 import { VirtualEnvironmentPage } from "@/components/virtual/VirtualEnvironmentPage";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 
 export default function App() {
   // Connection Configuration
@@ -45,6 +44,42 @@ export default function App() {
   }); // cockpit, virtual, analytics, terminal
   const [controlMode, setControlMode] = useState("both"); // joystick, dpad, both
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  // Shared live Vision & Field Analytics state (synced between Virtual Demo and AI Vision tabs)
+  const [virtualTelemetry, setVirtualTelemetry] = useState(null);
+  const [liveStreamStats, setLiveStreamStats] = useState({
+    framesScanned: 0,
+    weedsDetected: 0,
+    cropsProtected: 0,
+    speciesCounts: {},
+  });
+
+  const handleLiveDetectionBatch = useCallback(({ detections = [] }) => {
+    const weeds = detections.filter((d) => d.class === "weed");
+    const crops = detections.filter((d) => d.class === "crop");
+    setLiveStreamStats((prev) => {
+      const nextSpecies = { ...prev.speciesCounts };
+      weeds.forEach((w) => {
+        const key = w.category || w.label || "Detected Weed";
+        nextSpecies[key] = (nextSpecies[key] || 0) + 1;
+      });
+      return {
+        framesScanned: prev.framesScanned + 1,
+        weedsDetected: prev.weedsDetected + weeds.length,
+        cropsProtected: prev.cropsProtected + crops.length,
+        speciesCounts: nextSpecies,
+      };
+    });
+  }, []);
+
+  const handleResetAnalytics = useCallback(() => {
+    setLiveStreamStats({
+      framesScanned: 0,
+      weedsDetected: 0,
+      cropsProtected: 0,
+      speciesCounts: {},
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -266,7 +301,7 @@ export default function App() {
               />
             </div>
 
-            {/* Right 5 Columns: N20 Cutter Tool & AI Vision */}
+            {/* Right 5 Columns: N20 Cutter Tool */}
             <div className="lg:col-span-5 space-y-5">
               {/* TB6612FNG N20 Weeding Cutter Card */}
               <N20CutterCard
@@ -275,32 +310,38 @@ export default function App() {
                 power={n20Power}
                 onControl={handleN20Control}
               />
-
-              {/* Live AI Vision Stream / HUD */}
-              <LiveCameraFeed defaultActive={true} />
             </div>
           </div>
         )}
 
-        {/* TAB 2: VIRTUAL ENVIRONMENT SIMULATOR */}
-        {activeTab === "virtual" && (
+        {/* TAB 2: VIRTUAL ENVIRONMENT SIMULATOR (kept mounted to preserve live mission & stats) */}
+        <div className={activeTab === "virtual" ? "block" : "hidden"}>
           <VirtualEnvironmentPage
             isWsConnected={isWsConnected}
             onDriveStep={(dir) => (dir === "STOP" ? stopRover() : sendMirrorDrive(dir))}
             onN20Step={(dir, speed) => handleN20Control(dir, speed, true)}
             onEmergencyStop={emergencyStop}
+            onAnalyticsUpdate={setVirtualTelemetry}
           />
-        )}
+        </div>
 
         {/* TAB 3: AI VISION & FIELD ANALYTICS */}
         {activeTab === "analytics" && (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               <div className="lg:col-span-7">
-                <LiveCameraFeed defaultActive={true} />
+                <LiveCameraFeed
+                  defaultActive={true}
+                  virtualTelemetry={virtualTelemetry}
+                  onDetectionBatch={handleLiveDetectionBatch}
+                />
               </div>
               <div className="lg:col-span-5">
-                <WeedAnalyticsCard />
+                <WeedAnalyticsCard
+                  virtualTelemetry={virtualTelemetry}
+                  liveStreamStats={liveStreamStats}
+                  onResetAnalytics={handleResetAnalytics}
+                />
               </div>
             </div>
 
